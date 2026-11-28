@@ -21,11 +21,7 @@ typedef struct {
     bool hasPrevious;
 } Parent;
 
-typedef enum {
-    ROUTE_DONE,
-    ROUTE_STOPPED_AT_MARKER,
-    ROUTE_ABORTED
-} RouteResult;
+typedef enum { ROUTE_DONE, ROUTE_STOPPED_AT_MARKER, ROUTE_ABORTED } RouteResult;
 
 static const int directionX[] = {0, 1, 0, -1};
 static const int directionY[] = {-1, 0, 1, 0};
@@ -51,8 +47,8 @@ static RouteResult executeRoute(Robot *robotPtr, int groundTruthMap[DIMENSIONS][
                                 bool alignFinalDirection, Direction finalDirection,
                                 bool stopAtMarker, bool checkReturnEnergy, Point homePosition,
                                 Mission *mission);
-static bool returnHome(Robot *robotPtr, int groundTruthMap[DIMENSIONS][DIMENSIONS],
-                       Belief *belief, Point homePosition, Mission *mission);
+static bool returnHome(Robot *robotPtr, int groundTruthMap[DIMENSIONS][DIMENSIONS], Belief *belief,
+                       Point homePosition, Mission *mission);
 
 bool exploreAndReturn(Robot *robotPtr, int map[DIMENSIONS][DIMENSIONS], Mission *mission) {
     assert(robotPtr != NULL);
@@ -142,9 +138,8 @@ bool exploreAndReturn(Robot *robotPtr, int map[DIMENSIONS][DIMENSIONS], Mission 
             fprintf(stderr, "ERROR: Could not find a known route back to the home square\n");
             return false;
         }
-        RouteResult result =
-            executeRoute(robotPtr, map, &belief, moveDirections, moveCount, false,
-                         DIRECTION_NORTH, true, false, homePosition, mission);
+        RouteResult result = executeRoute(robotPtr, map, &belief, moveDirections, moveCount, false,
+                                          DIRECTION_NORTH, true, false, homePosition, mission);
         if (result == ROUTE_STOPPED_AT_MARKER) {
             continue;
         }
@@ -428,8 +423,7 @@ static RouteResult executeRoute(Robot *robotPtr, int groundTruthMap[DIMENSIONS][
         moveInDirection(robotPtr, &direction, moveDirections[i], groundTruthMap, belief, mission);
         observe(robotPtr, groundTruthMap, belief);
         if (checkReturnEnergy) {
-            assert(mission->energy >=
-                   routeDistance(belief, robotPosition(robotPtr), homePosition));
+            assert(mission->energy >= routeDistance(belief, robotPosition(robotPtr), homePosition));
         }
         if (stopAtMarker && atMarker(robotPtr, groundTruthMap)) {
             return ROUTE_STOPPED_AT_MARKER;
@@ -442,8 +436,8 @@ static RouteResult executeRoute(Robot *robotPtr, int groundTruthMap[DIMENSIONS][
     return ROUTE_DONE;
 }
 
-static bool returnHome(Robot *robotPtr, int groundTruthMap[DIMENSIONS][DIMENSIONS],
-                       Belief *belief, Point homePosition, Mission *mission) {
+static bool returnHome(Robot *robotPtr, int groundTruthMap[DIMENSIONS][DIMENSIONS], Belief *belief,
+                       Point homePosition, Mission *mission) {
     Direction moveDirections[DIMENSIONS * DIMENSIONS];
     int moveCount;
     if (!aStarRoute(belief, robotPosition(robotPtr), homePosition, moveDirections, &moveCount)) {

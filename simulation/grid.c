@@ -1,9 +1,9 @@
 #include "../constants.h"
 #include "../drawing/graphics.h"
+#include <assert.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
-#include <assert.h>
 
 void displayBlocksAndGoals(int[DIMENSIONS][DIMENSIONS]);
 void drawGrid(void);

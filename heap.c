@@ -25,13 +25,10 @@ void heap_init(MinHeap *heap, int capacity, size_t elementSize, CompareFn compar
     heap->elementSize = elementSize;
     heap->compare = compare;
 
-    if (heap->elementSize == 0 || heap->compare == NULL || capacity < 0) {
-        heap_error(heap, "Heap requires an element size, comparator, and nonnegative capacity");
+    if (heap->elementSize == 0 || heap->compare == NULL || capacity <= 0) {
+        heap_error(heap, "Heap requires an element size, comparator, and positive capacity");
     }
 
-    if (capacity == 0) {
-        return;
-    }
     if ((size_t)capacity > SIZE_MAX / heap->elementSize) {
         heap_error(heap, "Heap capacity is too large");
     }

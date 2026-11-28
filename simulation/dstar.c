@@ -210,7 +210,7 @@ void dstar_main(DStar* ds, Belief *b){ //returns to home square
         Point changed[DIMENSIONS * DIMENSIONS];
         int n = scan_changed_cells(changed);
         if (n > 0) {
-            ds->km  += heuristic(ds->last, ds->start);   // k_m = k_m + h(s_last, s_start)
+            ds->km  += heuristic(ds->last, ds->start);
             ds->last = ds->start;
 
             for (int k = 0; k < n; k++) {
@@ -224,6 +224,8 @@ void dstar_main(DStar* ds, Belief *b){ //returns to home square
         }
     }
 }
+
+
 
 static int scan_changed_cells(Point changed[DIMENSIONS][DIMENSIONS]){ // Where belief changed.
     return 0;
