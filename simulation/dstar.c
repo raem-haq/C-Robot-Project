@@ -13,7 +13,8 @@ static int min(int a, int b);
 static int safe_add(int a, int b);
 static int edge_cost(const DStar *ds, Point from, Point to);
 static int scan_changed_cells(Point changed[DIMENSIONS * DIMENSIONS]);
-
+static void update_vertex(DStar *ds, Point p);
+static Key calculate_key(DStar *ds, Point p);
 static const int directionX[] = {0, 1, 0, -1};
 static const int directionY[] = {-1, 0, 1, 0};
 
@@ -23,7 +24,7 @@ static int compare_queue_entries(const void *left, const void *right) {
     return key_compare(leftEntry->key, rightEntry->key);
 }
 
-void dstar_init(DStar *ds, Belief *robotBelief) {
+void dstar_init(DStar *ds, Belief *robotBelief, Point home) {
     assert(ds != NULL);
 
     for (int x = 0; x < DIMENSIONS; x++) {
@@ -35,13 +36,13 @@ void dstar_init(DStar *ds, Belief *robotBelief) {
         }
     }
 
-    ds->start = (Point){0, 0};
-    ds->last = (Point){0, 0};
-    ds->home = (Point){0, 0};
+    ds->start = ds->last = ds->home = home;
+    ds->rhs[home.x][home.y] = 0;
     ds->km = 0;
     ds->expansions = 0;
     ds->map = robotBelief;
     heap_init(&ds->queue, DIMENSIONS * DIMENSIONS, sizeof(QueueEntry), compare_queue_entries);
+    queue_insert(ds, home, calculate_key(ds, home));
 }
 
 int key_compare(Key a, Key b) {
@@ -138,7 +139,7 @@ Key queue_top_key(DStar *ds) {
     return entry->key;
 }
 
-Key calculate_key(DStar *ds, Point p) {
+static Key calculate_key(DStar *ds, Point p) {
     int v = min(ds->g[p.x][p.y], ds->rhs[p.x][p.y]);
     int k1 = safe_add(v, heuristic(ds->home, p));
     return (Key){k1, v};
@@ -148,7 +149,29 @@ static int heuristic(Point a, Point b) {
     return abs(a.x - b.x) + abs(a.y - b.y);
 }
 
-void update_vertex(DStar *ds, Point p) {
+void dstar_set_robot_start(DStar *ds, Point start) {
+    assert(ds != NULL);
+    assert(in_bounds(start));
+
+    ds->km += heuristic(ds->last, start);
+    ds->last = start;
+    ds->start = start;
+}
+
+void dstar_cell_changed(DStar *ds, Point changed) {
+    assert(ds != NULL);
+    assert(in_bounds(changed));
+
+    update_vertex(ds, changed);
+    for (int i = 0; i < 4; i++) {
+        Point neighbor = {changed.x + directionX[i], changed.y + directionY[i]};
+        if (in_bounds(neighbor)) {
+            update_vertex(ds, neighbor);
+        }
+    }
+}
+
+static void update_vertex(DStar *ds, Point p) {
     if (!is_same_point(p, ds->start)) {
         int smallest = INT_MAX;
         for (int i = 0; i < 4; i++) {
@@ -169,7 +192,7 @@ static bool is_same_point(Point a, Point b) {
     return (a.x == b.x && a.y == b.y);
 }
 
-void compute_shortest_path(DStar *ds) {
+void dstar_compute_shortest_path(DStar *ds) {
     Point start = ds->start;
     while (key_compare(queue_top_key(ds), calculate_key(ds, ds->start)) < 0 ||
            ds->rhs[start.x][start.y] > ds->g[start.x][start.y]) {
@@ -218,10 +241,10 @@ static bool best_successor(const DStar *ds, Point *out) {
     }
     return best != INT_MAX; // false = no known path
 }
-
-void dstar_main(DStar *ds, Belief *b) { // returns to home square
-    dstar_init(ds, b);
-    compute_shortest_path(ds);
+/* Maybe needed for testing but definitely not for planner.c
+void dstar_main(DStar *ds, Belief *b, Point home) { // returns to home square
+    dstar_init(ds, b, home);
+    dstar_compute_shortest_path(ds);
     while (!is_same_point(ds->start, ds->home)) {
         Point next;
         if (!best_successor(ds, &next))
@@ -243,16 +266,16 @@ void dstar_main(DStar *ds, Belief *b) { // returns to home square
                         update_vertex(ds, p);
                 }
             }
-            compute_shortest_path(ds);
+            dstar_compute_shortest_path(ds);
         }
     }
 }
-
 static int scan_changed_cells(Point changed[DIMENSIONS * DIMENSIONS]) { // Where belief changed.
     (void)changed;
     return 0;
 }
 
+*/
 static bool are_adjacent(Point a, Point b) {
     return abs(a.x - b.x) + abs(a.y - b.y) == 1;
 }

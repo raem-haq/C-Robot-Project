@@ -31,13 +31,16 @@ typedef struct {
     Belief *map;
 } DStar;
 
-void dstar_init(DStar *ds, Belief *robotBelief);
+void dstar_init(DStar *ds, Belief *robotBelief, Point home);
+void dstar_set_robot_start(DStar *ds, Point start);
+void dstar_cell_changed(DStar *ds, Point changed);
+void dstar_compute_shortest_path(DStar *ds);
 int key_compare(Key a, Key b);
 void queue_insert(DStar *ds, Point p, Key key);
 void queue_remove(DStar *ds, Point p);
-void dstar_free(DStar *ds);
 Point queue_top_point(DStar *ds);
 Point queue_pop(DStar *ds);
 Key queue_top_key(DStar *ds);
+void dstar_free(DStar *ds);
 
 #endif
