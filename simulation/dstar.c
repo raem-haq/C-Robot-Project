@@ -155,8 +155,7 @@ void update_vertex(DStar *ds, Point p) {
             Point pred = {p.x + directionX[i], p.y + directionY[i]};
             if (!in_bounds(pred))
                 continue;
-            smallest = min(smallest, safe_add(ds->g[pred.x][pred.y],
-                                              edge_cost(ds, p, pred)));
+            smallest = min(smallest, safe_add(ds->g[pred.x][pred.y], edge_cost(ds, p, pred)));
         }
         ds->rhs[p.x][p.y] = smallest;
     }
@@ -186,14 +185,16 @@ void compute_shortest_path(DStar *ds) {
             queue_remove(ds, u);
             for (int i = 0; i < 4; i++) {
                 Point pred = {u.x + directionX[i], u.y + directionY[i]};
-                if (in_bounds(pred)) update_vertex(ds, pred);
+                if (in_bounds(pred))
+                    update_vertex(ds, pred);
             }
         } else {
             ds->g[u.x][u.y] = INT_MAX;
             update_vertex(ds, u);
             for (int i = 0; i < 4; i++) {
                 Point pred = {u.x + directionX[i], u.y + directionY[i]};
-                if (in_bounds(pred)) update_vertex(ds, pred);
+                if (in_bounds(pred))
+                    update_vertex(ds, pred);
             }
         }
     }
@@ -207,34 +208,39 @@ static bool best_successor(const DStar *ds, Point *out) {
     int best = INT_MAX;
     for (int i = 0; i < 4; i++) {
         Point s = {ds->start.x + directionX[i], ds->start.y + directionY[i]};
-        if (!in_bounds(s)) continue;
+        if (!in_bounds(s))
+            continue;
         int c = safe_add(ds->g[s.x][s.y], edge_cost(ds, ds->start, s));
-        if (c < best) { best = c; *out = s; }
+        if (c < best) {
+            best = c;
+            *out = s;
+        }
     }
     return best != INT_MAX; // false = no known path
 }
 
-
-void dstar_main(DStar* ds, Belief *b){ //returns to home square
+void dstar_main(DStar *ds, Belief *b) { // returns to home square
     dstar_init(ds, b);
     compute_shortest_path(ds);
-    while (!is_same_point(ds->start, ds->home)){
+    while (!is_same_point(ds->start, ds->home)) {
         Point next;
-        if (!best_successor(ds, &next)) break;
+        if (!best_successor(ds, &next))
+            break;
 
         ds->start = next; // robot needs to move to next
 
         Point changed[DIMENSIONS * DIMENSIONS];
         int n = scan_changed_cells(changed);
         if (n > 0) {
-            ds->km  += heuristic(ds->last, ds->start);
+            ds->km += heuristic(ds->last, ds->start);
             ds->last = ds->start;
 
             for (int k = 0; k < n; k++) {
                 update_vertex(ds, changed[k]);
                 for (int i = 0; i < 4; i++) {
                     Point p = {changed[k].x + directionX[i], changed[k].y + directionY[i]};
-                    if (in_bounds(p)) update_vertex(ds, p);
+                    if (in_bounds(p))
+                        update_vertex(ds, p);
                 }
             }
             compute_shortest_path(ds);
@@ -242,15 +248,12 @@ void dstar_main(DStar* ds, Belief *b){ //returns to home square
     }
 }
 
-
-
-static int scan_changed_cells(Point changed[DIMENSIONS * DIMENSIONS]){ // Where belief changed.
+static int scan_changed_cells(Point changed[DIMENSIONS * DIMENSIONS]) { // Where belief changed.
     (void)changed;
     return 0;
 }
 
-
-static bool are_adjacent(Point a, Point b){
+static bool are_adjacent(Point a, Point b) {
     return abs(a.x - b.x) + abs(a.y - b.y) == 1;
 }
 
