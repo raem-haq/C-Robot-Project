@@ -3,3 +3,4 @@
 robot
 test_runner
 .clang-format
+test_san

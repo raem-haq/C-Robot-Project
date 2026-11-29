@@ -10,6 +10,10 @@
 #include "../simulation/planner.h"
 #include "../simulation/robot.h"
 
+#ifndef TEST_TIMEOUT
+#define TEST_TIMEOUT 30
+#endif
+
 #define CHECK(condition)                                                                           \
     do {                                                                                           \
         if (!(condition)) {                                                                        \
@@ -18,8 +22,8 @@
         }                                                                                          \
     } while (0)
 
-static void watchdog_start(unsigned int seconds) {
-    alarm(seconds);
+static void watchdog_start(void) {
+    alarm(TEST_TIMEOUT);
 }
 
 static void watchdog_stop(void) {
@@ -94,7 +98,7 @@ static void initialize_ascii_map(char rows[DIMENSIONS][DIMENSIONS + 1]) {
 }
 
 static void test_smoke(void) {
-    watchdog_start(10);
+    watchdog_start();
     CHECK(1 == 1);
     watchdog_stop();
 }
@@ -273,7 +277,7 @@ static void test_stacked_markers(void) {
     set_ascii_cell(rows, DIMENSIONS / 2, DIMENSIONS / 2, 'H');
     set_ascii_cell(rows, DIMENSIONS / 2 + 1, DIMENSIONS / 2, '3');
 
-    watchdog_start(20);
+    watchdog_start();
     run_marker_mission(rows);
     watchdog_stop();
 }
@@ -284,7 +288,7 @@ static void test_visible_marker_off_frontier_path(void) {
     set_ascii_cell(rows, DIMENSIONS / 2, DIMENSIONS / 2, 'H');
     set_ascii_cell(rows, DIMENSIONS / 2, DIMENSIONS / 2 - 1, '1');
 
-    watchdog_start(20);
+    watchdog_start();
     run_marker_mission(rows);
     watchdog_stop();
 }
@@ -318,7 +322,7 @@ static void test_open_map_without_markers(void) {
     initialize_ascii_map(rows);
     set_ascii_cell(rows, 0, 0, 'H');
 
-    watchdog_start(20);
+    watchdog_start();
     run_marker_mission(rows);
     watchdog_stop();
 }
@@ -329,7 +333,7 @@ static void test_marker_on_edge(void) {
     set_ascii_cell(rows, 0, 0, 'H');
     set_ascii_cell(rows, DIMENSIONS - 1, 0, '2');
 
-    watchdog_start(20);
+    watchdog_start();
     run_marker_mission(rows);
     watchdog_stop();
 }
@@ -345,7 +349,7 @@ static void test_obstacle_wall_avoided(void) {
         }
     }
 
-    watchdog_start(20);
+    watchdog_start();
     run_marker_mission(rows);
     watchdog_stop();
 }
