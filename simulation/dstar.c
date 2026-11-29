@@ -8,6 +8,14 @@ static void discard_stale_entries(DStar *ds);
 static int compare_queue_entries(const void *left, const void *right);
 static int heuristic(Point a, Point b);
 static bool in_bounds(Point p);
+static bool is_same_point(Point a, Point b);
+static int min(int a, int b);
+static int safe_add(int a, int b);
+static int edge_cost(const DStar *ds, Point from, Point to);
+static int scan_changed_cells(Point changed[DIMENSIONS * DIMENSIONS]);
+
+static const int directionX[] = {0, 1, 0, -1};
+static const int directionY[] = {-1, 0, 1, 0};
 
 static int compare_queue_entries(const void *left, const void *right) {
     const QueueEntry *leftEntry = left;
@@ -55,6 +63,17 @@ int key_compare(Key a, Key b) {
 void dstar_free(DStar *ds) {
     assert(ds != NULL);
     heap_free(&ds->queue);
+}
+
+static int min(int a, int b) {
+    return a < b ? a : b;
+}
+
+static int safe_add(int a, int b) {
+    if (a == INT_MAX || b == INT_MAX) {
+        return INT_MAX;
+    }
+    return a > INT_MAX - b ? INT_MAX : a + b;
 }
 
 void queue_insert(DStar *ds, Point p, Key key) {
@@ -121,7 +140,8 @@ Key queue_top_key(DStar *ds) {
 
 Key calculate_key(DStar *ds, Point p) {
     int v = min(ds->g[p.x][p.y], ds->rhs[p.x][p.y]);
-    return (Key){v + heuristic(ds->home, p), v};
+    int k1 = safe_add(v, heuristic(ds->home, p));
+    return (Key){k1, v};
 }
 
 static int heuristic(Point a, Point b) {
@@ -135,7 +155,8 @@ void update_vertex(DStar *ds, Point p) {
             Point pred = {p.x + directionX[i], p.y + directionY[i]};
             if (!in_bounds(pred))
                 continue;
-            ds->rhs[p.x][p.y] = min(smallest, ds->g[pred.x][pred.y] + edge_cost(ds, p, pred) );
+            smallest = min(smallest, safe_add(ds->g[pred.x][pred.y],
+                                              edge_cost(ds, p, pred)));
         }
         ds->rhs[p.x][p.y] = smallest;
     }
@@ -148,9 +169,6 @@ void update_vertex(DStar *ds, Point p) {
 static bool is_same_point(Point a, Point b) {
     return (a.x == b.x && a.y == b.y);
 }
-
-static int directionX[] = {0, 1, 0, -1};
-static int directionY[] = {-1, 0, 1, 0};
 
 void compute_shortest_path(DStar *ds) {
     Point start = ds->start;
@@ -171,7 +189,6 @@ void compute_shortest_path(DStar *ds) {
                 if (in_bounds(pred)) update_vertex(ds, pred);
             }
         } else {
-            int g_old = ds->g[u.x][u.y];
             ds->g[u.x][u.y] = INT_MAX;
             update_vertex(ds, u);
             for (int i = 0; i < 4; i++) {
@@ -191,7 +208,7 @@ static bool best_successor(const DStar *ds, Point *out) {
     for (int i = 0; i < 4; i++) {
         Point s = {ds->start.x + directionX[i], ds->start.y + directionY[i]};
         if (!in_bounds(s)) continue;
-        int c = add_cost(ds->g[s.x][s.y], edge_cost(ds, ds->start, s));
+        int c = safe_add(ds->g[s.x][s.y], edge_cost(ds, ds->start, s));
         if (c < best) { best = c; *out = s; }
     }
     return best != INT_MAX; // false = no known path
@@ -227,7 +244,8 @@ void dstar_main(DStar* ds, Belief *b){ //returns to home square
 
 
 
-static int scan_changed_cells(Point changed[DIMENSIONS][DIMENSIONS]){ // Where belief changed.
+static int scan_changed_cells(Point changed[DIMENSIONS * DIMENSIONS]){ // Where belief changed.
+    (void)changed;
     return 0;
 }
 
@@ -236,7 +254,7 @@ static bool are_adjacent(Point a, Point b){
     return abs(a.x - b.x) + abs(a.y - b.y) == 1;
 }
 
-static int edge_cost(DStar *ds, Point from, Point to) {
+static int edge_cost(const DStar *ds, Point from, Point to) {
     assert(are_adjacent(from, to));
     assert(in_bounds(from));
     assert(in_bounds(to));
