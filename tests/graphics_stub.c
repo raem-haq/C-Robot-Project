@@ -87,11 +87,14 @@ void setRGBColour(int red, int green, int blue) {
     (void)blue;
 }
 
-void foreground(void) {}
+void foreground(void) {
+}
 
-void background(void) {}
+void background(void) {
+}
 
-void clear(void) {}
+void clear(void) {
+}
 
 void setWindowSize(int width, int height) {
     (void)width;
@@ -102,4 +105,5 @@ void sleep(int milliseconds) {
     (void)milliseconds;
 }
 
-void waitForClose(void) {}
+void waitForClose(void) {
+}

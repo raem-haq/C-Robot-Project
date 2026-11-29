@@ -1,17 +1,21 @@
+#include <limits.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <unistd.h>
 
 #include "../constants.h"
+#include "../heap.h"
+#include "../simulation/dstar.h"
+#include "../simulation/grid.h"
 #include "../simulation/planner.h"
+#include "../simulation/robot.h"
 
-#define CHECK(condition) \
-    do { \
-        if (!(condition)) { \
-            fprintf(stderr, "%s:%d: CHECK failed: %s\n", \
-                    __FILE__, __LINE__, #condition); \
-            exit(EXIT_FAILURE); \
-        } \
+#define CHECK(condition)                                                                           \
+    do {                                                                                           \
+        if (!(condition)) {                                                                        \
+            fprintf(stderr, "%s:%d: CHECK failed: %s\n", __FILE__, __LINE__, #condition);          \
+            exit(EXIT_FAILURE);                                                                    \
+        }                                                                                          \
     } while (0)
 
 static void watchdog_start(unsigned int seconds) {
@@ -48,12 +52,10 @@ static void map_from_ascii(const char rows[DIMENSIONS][DIMENSIONS + 1],
     }
 
     CHECK(homeX >= 0);
-    initRobot(robot, homeX * SQUARE_SIDE_LENGTH, homeY * SQUARE_SIDE_LENGTH,
-              DIRECTION_EAST);
+    initRobot(robot, homeX * SQUARE_SIDE_LENGTH, homeY * SQUARE_SIDE_LENGTH, DIRECTION_EAST);
 }
 
-static void set_ascii_cell(char rows[DIMENSIONS][DIMENSIONS + 1],
-                           int x, int y, char value) {
+static void set_ascii_cell(char rows[DIMENSIONS][DIMENSIONS + 1], int x, int y, char value) {
     rows[y][x] = value;
 }
 
@@ -95,6 +97,122 @@ static void test_smoke(void) {
     watchdog_start(10);
     CHECK(1 == 1);
     watchdog_stop();
+}
+
+static int compare_ints(const void *left, const void *right) {
+    int a = *(const int *)left;
+    int b = *(const int *)right;
+    return (a > b) - (a < b);
+}
+
+static void test_heap_push_pop_and_free(void) {
+    MinHeap heap;
+    heap_init(&heap, 2, sizeof(int), compare_ints);
+    CHECK(heap_empty(&heap));
+
+    int values[] = {42, 7, 19};
+    for (size_t i = 0; i < sizeof(values) / sizeof(values[0]); i++) {
+        heap_push(&heap, &values[i]);
+    }
+
+    CHECK(*(const int *)heap_peek(&heap) == 7);
+    int popped;
+    heap_pop(&heap, &popped);
+    CHECK(popped == 7);
+    heap_pop(&heap, &popped);
+    CHECK(popped == 19);
+    heap_pop(&heap, &popped);
+    CHECK(popped == 42);
+    CHECK(heap_empty(&heap));
+    heap_free(&heap);
+}
+
+static void test_grid_operations(void) {
+    int map[DIMENSIONS][DIMENSIONS];
+    initGrid(map);
+
+    for (int x = 0; x < DIMENSIONS; x++) {
+        for (int y = 0; y < DIMENSIONS; y++) {
+            CHECK(map[x][y] == 2);
+        }
+    }
+
+    addObstacle(map, 1, 2);
+    addMarker(map, 3, 4);
+    addMarker(map, 3, 4);
+    addHome(map, 5, 6);
+    CHECK(map[1][2] == 0);
+    CHECK(map[3][4] == 4);
+    CHECK(map[5][6] == 1);
+}
+
+static void test_belief_initialization(void) {
+    Belief belief;
+    belief_init(&belief);
+
+    for (int x = 0; x < DIMENSIONS; x++) {
+        for (int y = 0; y < DIMENSIONS; y++) {
+            CHECK(belief.cell[x][y] == UNKNOWN);
+            CHECK(belief.markers[x][y] == 0);
+        }
+    }
+}
+
+static void test_robot_movement_and_markers(void) {
+    int map[DIMENSIONS][DIMENSIONS];
+    Robot robot;
+    for (int x = 0; x < DIMENSIONS; x++) {
+        for (int y = 0; y < DIMENSIONS; y++) {
+            map[x][y] = 2;
+        }
+    }
+
+    initRobot(&robot, 2 * SQUARE_SIDE_LENGTH, 2 * SQUARE_SIDE_LENGTH, DIRECTION_EAST);
+    CHECK(!robot.isCarryingMarker);
+    CHECK(canForward(&robot, map));
+    right(&robot, map);
+    CHECK(robot.direction == DIRECTION_SOUTH);
+    CHECK(canForward(&robot, map));
+    forward(&robot, map);
+    CHECK(robot.xP == 2 * SQUARE_SIDE_LENGTH);
+    CHECK(robot.yP == 3 * SQUARE_SIDE_LENGTH);
+
+    map[2][4] = 0;
+    CHECK(!canForward(&robot, map));
+    map[2][4] = 3;
+    CHECK(canForward(&robot, map));
+    forward(&robot, map);
+    CHECK(atMarker(&robot, map));
+
+    left(&robot, map);
+    CHECK(robot.direction == DIRECTION_EAST);
+}
+
+static void test_dstar_queue_lazy_deletion(void) {
+    DStar ds;
+    Belief belief;
+    Point first = {1, 2};
+    Point second = {3, 4};
+    Key infinite = {INT_MAX, INT_MAX};
+
+    belief_init(&belief);
+    dstar_init(&ds, &belief);
+    CHECK(key_compare((Key){1, 2}, (Key){1, 3}) < 0);
+    CHECK(key_compare((Key){2, 0}, (Key){1, INT_MAX}) > 0);
+    CHECK(key_compare(queue_top_key(&ds), infinite) == 0);
+
+    queue_insert(&ds, first, (Key){5, 0});
+    queue_insert(&ds, second, (Key){3, 1});
+    queue_insert(&ds, first, (Key){1, 4});
+    queue_remove(&ds, second);
+
+    CHECK(key_compare(queue_top_key(&ds), (Key){1, 4}) == 0);
+    Point top = queue_top_point(&ds);
+    CHECK(top.x == first.x && top.y == first.y);
+    Point popped = queue_pop(&ds);
+    CHECK(popped.x == first.x && popped.y == first.y);
+    CHECK(key_compare(queue_top_key(&ds), infinite) == 0);
+    dstar_free(&ds);
 }
 
 static void test_observe_updates_belief_and_markers(void) {
@@ -171,6 +289,67 @@ static void test_visible_marker_off_frontier_path(void) {
     watchdog_stop();
 }
 
+static void test_observe_respects_grid_edges(void) {
+    int map[DIMENSIONS][DIMENSIONS];
+    Belief belief;
+    Robot robot;
+
+    for (int x = 0; x < DIMENSIONS; x++) {
+        for (int y = 0; y < DIMENSIONS; y++) {
+            map[x][y] = 2;
+        }
+    }
+    map[1][0] = 0;
+    map[0][1] = 4;
+
+    belief_init(&belief);
+    initRobot(&robot, 0, 0, DIRECTION_EAST);
+    observe(&robot, map, &belief);
+
+    CHECK(belief.cell[0][0] == FREE);
+    CHECK(belief.cell[1][0] == BLOCKED);
+    CHECK(belief.cell[0][1] == FREE);
+    CHECK(belief.markers[0][1] == 2);
+    CHECK(belief.cell[DIMENSIONS - 1][DIMENSIONS - 1] == UNKNOWN);
+}
+
+static void test_open_map_without_markers(void) {
+    char rows[DIMENSIONS][DIMENSIONS + 1];
+    initialize_ascii_map(rows);
+    set_ascii_cell(rows, 0, 0, 'H');
+
+    watchdog_start(20);
+    run_marker_mission(rows);
+    watchdog_stop();
+}
+
+static void test_marker_on_edge(void) {
+    char rows[DIMENSIONS][DIMENSIONS + 1];
+    initialize_ascii_map(rows);
+    set_ascii_cell(rows, 0, 0, 'H');
+    set_ascii_cell(rows, DIMENSIONS - 1, 0, '2');
+
+    watchdog_start(20);
+    run_marker_mission(rows);
+    watchdog_stop();
+}
+
+static void test_obstacle_wall_avoided(void) {
+    char rows[DIMENSIONS][DIMENSIONS + 1];
+    initialize_ascii_map(rows);
+    set_ascii_cell(rows, DIMENSIONS / 2, DIMENSIONS / 2, 'H');
+    set_ascii_cell(rows, DIMENSIONS / 2 + 2, DIMENSIONS / 2, '1');
+    for (int y = 0; y < DIMENSIONS; y++) {
+        if (y != DIMENSIONS / 2) {
+            set_ascii_cell(rows, DIMENSIONS / 2 + 1, y, '#');
+        }
+    }
+
+    watchdog_start(20);
+    run_marker_mission(rows);
+    watchdog_stop();
+}
+
 static void test_low_energy_aborts_route_and_returns_home(void) {
     char rows[DIMENSIONS][DIMENSIONS + 1];
     int map[DIMENSIONS][DIMENSIONS];
@@ -191,9 +370,18 @@ static void test_low_energy_aborts_route_and_returns_home(void) {
 
 int main(void) {
     test_smoke();
+    test_heap_push_pop_and_free();
+    test_grid_operations();
+    test_belief_initialization();
+    test_robot_movement_and_markers();
+    test_dstar_queue_lazy_deletion();
     test_observe_updates_belief_and_markers();
+    test_observe_respects_grid_edges();
     test_stacked_markers();
     test_visible_marker_off_frontier_path();
+    test_open_map_without_markers();
+    test_marker_on_edge();
+    test_obstacle_wall_avoided();
     test_low_energy_aborts_route_and_returns_home();
     puts("tests passed");
     return EXIT_SUCCESS;
