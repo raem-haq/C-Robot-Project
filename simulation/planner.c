@@ -39,17 +39,21 @@ static int routeDistance(const Belief *belief, Point start, Point goal);
 static bool selectFrontier(Robot *robotPtr, const Belief *belief, Direction *moveDirections,
                            int *moveCount, Direction *finalDirection);
 static void turnToDirection(Robot *robotPtr, Direction *direction, Direction requiredDirection,
-                            int groundTruthMap[DIMENSIONS][DIMENSIONS], Belief *belief);
+                            int groundTruthMap[DIMENSIONS][DIMENSIONS], Belief *belief,
+                            DStar *dstar);
 static void moveInDirection(Robot *robotPtr, Direction *direction, Direction requiredDirection,
                             int groundTruthMap[DIMENSIONS][DIMENSIONS], Belief *belief,
-                            Mission *mission);
+                            DStar *dstar, Mission *mission);
 static RouteResult executeRoute(Robot *robotPtr, int groundTruthMap[DIMENSIONS][DIMENSIONS],
-                                Belief *belief, const Direction *moveDirections, int moveCount,
+                                Belief *belief, DStar *dstar,
+                                const Direction *moveDirections, int moveCount,
                                 bool alignFinalDirection, Direction finalDirection,
                                 bool stopAtMarker, bool checkReturnEnergy, Point homePosition,
                                 Mission *mission);
 static bool returnHome(Robot *robotPtr, int groundTruthMap[DIMENSIONS][DIMENSIONS], Belief *belief,
-                       Point homePosition, Mission *mission);
+                       DStar *dstar, Point homePosition, Mission *mission);
+static void senseAndUpdate(DStar *dstar, Robot *robotPtr,
+                           int groundTruthMap[DIMENSIONS][DIMENSIONS], Belief *belief);
 
 bool exploreAndReturn(Robot *robotPtr, int map[DIMENSIONS][DIMENSIONS], Mission *mission) {
     assert(robotPtr != NULL);
@@ -61,13 +65,12 @@ bool exploreAndReturn(Robot *robotPtr, int map[DIMENSIONS][DIMENSIONS], Mission 
     Belief belief;
     DStar dstar;
     Direction moveDirections[DIMENSIONS * DIMENSIONS];
+    //robot assumed to begin at home position
     Point homePosition = {robotPtr->xP / SQUARE_SIDE_LENGTH, robotPtr->yP / SQUARE_SIDE_LENGTH};
 
     belief_init(&belief);
-    dstar_init(&dstar, &belief);
-    Point changedCells[OBSERVATION_MAX_CHANGED_CELLS];
-    int changedCount;
-    observe(robotPtr, map, &belief, changedCells, &changedCount);
+    dstar_init(&dstar, &belief, homePosition); 
+    senseAndUpdate(&dstar, robotPtr, map, &belief);
 
     while (true) {
         Point currentPosition = robotPosition(robotPtr);
@@ -87,8 +90,8 @@ bool exploreAndReturn(Robot *robotPtr, int map[DIMENSIONS][DIMENSIONS], Mission 
                 dstar_free(&dstar);
                 return false;
             }
-            executeRoute(robotPtr, map, &belief, moveDirections, moveCount, false, DIRECTION_NORTH,
-                         false, false, homePosition, mission);
+            executeRoute(robotPtr, map, &belief, &dstar, moveDirections, moveCount, false,
+                         DIRECTION_NORTH, false, false, homePosition, mission);
             robotPtr->isCarryingMarker = false;
             mission->delivered++;
             continue;
@@ -117,22 +120,26 @@ bool exploreAndReturn(Robot *robotPtr, int map[DIMENSIONS][DIMENSIONS], Mission 
         }
         if (nearestMarker.x >= 0) {
             RouteResult result =
-                executeRoute(robotPtr, map, &belief, moveDirections, moveCount, false,
+                executeRoute(robotPtr, map, &belief, &dstar, moveDirections, moveCount, false,
                              DIRECTION_NORTH, true, true, homePosition, mission);
             if (result == ROUTE_ABORTED) {
+                bool returnedHome = returnHome(robotPtr, map, &belief, &dstar, homePosition,
+                                                mission);
                 dstar_free(&dstar);
-                return returnHome(robotPtr, map, &belief, homePosition, mission);
+                return returnedHome;
             }
             continue;
         }
 
         if (selectFrontier(robotPtr, &belief, moveDirections, &moveCount, &finalDirection)) {
             RouteResult result =
-                executeRoute(robotPtr, map, &belief, moveDirections, moveCount, true,
+                executeRoute(robotPtr, map, &belief, &dstar, moveDirections, moveCount, true,
                              finalDirection, true, true, homePosition, mission);
             if (result == ROUTE_ABORTED) {
+                bool returnedHome = returnHome(robotPtr, map, &belief, &dstar, homePosition,
+                                                mission);
                 dstar_free(&dstar);
-                return returnHome(robotPtr, map, &belief, homePosition, mission);
+                return returnedHome;
             }
             continue;
         }
@@ -148,12 +155,14 @@ bool exploreAndReturn(Robot *robotPtr, int map[DIMENSIONS][DIMENSIONS], Mission 
             dstar_free(&dstar);
             return false;
         }
-        RouteResult result = executeRoute(robotPtr, map, &belief, moveDirections, moveCount, false,
+        RouteResult result = executeRoute(robotPtr, map, &belief, &dstar, moveDirections, moveCount,
+                                          false,
                                           DIRECTION_NORTH, true, false, homePosition, mission);
         if (result == ROUTE_STOPPED_AT_MARKER) {
             continue;
         }
         assert(mission->energy >= 0);
+        dstar_free(&dstar);
         return true;
     }
 }
@@ -236,6 +245,19 @@ void observe(Robot *robotPtr, int groundTruthMap[DIMENSIONS][DIMENSIONS], Belief
         }
     }
 }
+
+static void senseAndUpdate(DStar *dstar, Robot *robotPtr,
+                           int groundTruthMap[DIMENSIONS][DIMENSIONS], Belief *belief) {
+    Point changedCells[OBSERVATION_MAX_CHANGED_CELLS];
+    int changedCount;
+    observe(robotPtr, groundTruthMap, belief, changedCells, &changedCount);
+    dstar_set_robot_start(dstar, robotPosition(robotPtr));
+    for (int i = 0; i < changedCount; i++) {
+        dstar_cell_changed(dstar, changedCells[i]);
+    }
+    dstar_compute_shortest_path(dstar);
+}
+
 
 static int countVisibleUnknown(Point point, Direction direction, const Belief *belief) {
     Direction left = (Direction)((direction + 3) % 4);
@@ -386,46 +408,44 @@ static bool selectFrontier(Robot *robotPtr, const Belief *belief, Direction *mov
 }
 
 static void turnToDirection(Robot *robotPtr, Direction *direction, Direction requiredDirection,
-                            int groundTruthMap[DIMENSIONS][DIMENSIONS], Belief *belief) {
-    Point changedCells[OBSERVATION_MAX_CHANGED_CELLS];
-    int changedCount;
+                            int groundTruthMap[DIMENSIONS][DIMENSIONS], Belief *belief,
+                            DStar *dstar) {
     int turnCount = (requiredDirection - *direction + 4) % 4;
     if (turnCount == 1) {
         right(robotPtr, groundTruthMap);
         *direction = (Direction)((*direction + 1) % 4);
-        observe(robotPtr, groundTruthMap, belief, changedCells, &changedCount);
+        senseAndUpdate(dstar, robotPtr, groundTruthMap, belief);
     } else if (turnCount == 2) {
         right(robotPtr, groundTruthMap);
         *direction = (Direction)((*direction + 1) % 4);
-        observe(robotPtr, groundTruthMap, belief, changedCells, &changedCount);
+        senseAndUpdate(dstar, robotPtr, groundTruthMap, belief);
         right(robotPtr, groundTruthMap);
         *direction = (Direction)((*direction + 1) % 4);
-        observe(robotPtr, groundTruthMap, belief, changedCells, &changedCount);
+        senseAndUpdate(dstar, robotPtr, groundTruthMap, belief);
     } else if (turnCount == 3) {
         left(robotPtr, groundTruthMap);
         *direction = (Direction)((*direction + 3) % 4);
-        observe(robotPtr, groundTruthMap, belief, changedCells, &changedCount);
+        senseAndUpdate(dstar, robotPtr, groundTruthMap, belief);
     }
     *direction = requiredDirection;
 }
 
 static void moveInDirection(Robot *robotPtr, Direction *direction, Direction requiredDirection,
                             int groundTruthMap[DIMENSIONS][DIMENSIONS], Belief *belief,
-                            Mission *mission) {
-    turnToDirection(robotPtr, direction, requiredDirection, groundTruthMap, belief);
+                            DStar *dstar, Mission *mission) {
+    turnToDirection(robotPtr, direction, requiredDirection, groundTruthMap, belief, dstar);
     forward(robotPtr, groundTruthMap);
     mission->steps++;
     mission->energy--;
 }
 
 static RouteResult executeRoute(Robot *robotPtr, int groundTruthMap[DIMENSIONS][DIMENSIONS],
-                                Belief *belief, const Direction *moveDirections, int moveCount,
+                                Belief *belief, DStar *dstar,
+                                const Direction *moveDirections, int moveCount,
                                 bool alignFinalDirection, Direction finalDirection,
                                 bool stopAtMarker, bool checkReturnEnergy, Point homePosition,
                                 Mission *mission) {
     Direction direction = robotPtr->direction;
-    Point changedCells[OBSERVATION_MAX_CHANGED_CELLS];
-    int changedCount;
 
     for (int i = 0; i < moveCount; i++) {
         if (checkReturnEnergy) {
@@ -441,8 +461,9 @@ static RouteResult executeRoute(Robot *robotPtr, int groundTruthMap[DIMENSIONS][
             }
         }
 
-        moveInDirection(robotPtr, &direction, moveDirections[i], groundTruthMap, belief, mission);
-        observe(robotPtr, groundTruthMap, belief, changedCells, &changedCount);
+        moveInDirection(robotPtr, &direction, moveDirections[i], groundTruthMap, belief, dstar,
+                        mission);
+        senseAndUpdate(dstar, robotPtr, groundTruthMap, belief);
         if (checkReturnEnergy) {
             assert(mission->energy >= routeDistance(belief, robotPosition(robotPtr), homePosition));
         }
@@ -452,20 +473,20 @@ static RouteResult executeRoute(Robot *robotPtr, int groundTruthMap[DIMENSIONS][
     }
 
     if (alignFinalDirection) {
-        turnToDirection(robotPtr, &direction, finalDirection, groundTruthMap, belief);
+        turnToDirection(robotPtr, &direction, finalDirection, groundTruthMap, belief, dstar);
     }
     return ROUTE_DONE;
 }
 
 static bool returnHome(Robot *robotPtr, int groundTruthMap[DIMENSIONS][DIMENSIONS], Belief *belief,
-                       Point homePosition, Mission *mission) {
+                       DStar *dstar, Point homePosition, Mission *mission) {
     Direction moveDirections[DIMENSIONS * DIMENSIONS];
     int moveCount;
     if (!aStarRoute(belief, robotPosition(robotPtr), homePosition, moveDirections, &moveCount)) {
         fprintf(stderr, "ERROR: Could not find a known route back to the home square\n");
         return false;
     }
-    executeRoute(robotPtr, groundTruthMap, belief, moveDirections, moveCount, false,
+    executeRoute(robotPtr, groundTruthMap, belief, dstar, moveDirections, moveCount, false,
                  DIRECTION_NORTH, false, false, homePosition, mission);
     assert(mission->energy >= 0);
     return true;

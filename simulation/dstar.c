@@ -284,5 +284,5 @@ static int edge_cost(const DStar *ds, Point from, Point to) {
     assert(are_adjacent(from, to));
     assert(in_bounds(from));
     assert(in_bounds(to));
-    return ds->map->cell[to.x][to.y] == BLOCKED ? INT_MAX : 1;
+    return ds->map->cell[to.x][to.y] == FREE ? 1 : INT_MAX; // INT_MAX if UNKNOWN or BLOCKED.
 }
