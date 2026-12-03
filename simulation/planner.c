@@ -45,9 +45,8 @@ static void moveInDirection(Robot *robotPtr, Direction *direction, Direction req
                             int groundTruthMap[DIMENSIONS][DIMENSIONS], Belief *belief,
                             DStar *dstar, Mission *mission);
 static RouteResult executeRoute(Robot *robotPtr, int groundTruthMap[DIMENSIONS][DIMENSIONS],
-                                Belief *belief, DStar *dstar,
-                                const Direction *moveDirections, int moveCount,
-                                bool alignFinalDirection, Direction finalDirection,
+                                Belief *belief, DStar *dstar, const Direction *moveDirections,
+                                int moveCount, bool alignFinalDirection, Direction finalDirection,
                                 bool stopAtMarker, bool checkReturnEnergy, Point homePosition,
                                 Mission *mission);
 static bool returnHome(Robot *robotPtr, int groundTruthMap[DIMENSIONS][DIMENSIONS], Belief *belief,
@@ -65,11 +64,11 @@ bool exploreAndReturn(Robot *robotPtr, int map[DIMENSIONS][DIMENSIONS], Mission 
     Belief belief;
     DStar dstar;
     Direction moveDirections[DIMENSIONS * DIMENSIONS];
-    //robot assumed to begin at home position
+    // robot assumed to begin at home position
     Point homePosition = {robotPtr->xP / SQUARE_SIDE_LENGTH, robotPtr->yP / SQUARE_SIDE_LENGTH};
 
-    belief_init(&belief);
-    dstar_init(&dstar, &belief, homePosition); 
+    beliefInit(&belief);
+    dstarInit(&dstar, &belief, homePosition);
     senseAndUpdate(&dstar, robotPtr, map, &belief);
 
     while (true) {
@@ -87,7 +86,7 @@ bool exploreAndReturn(Robot *robotPtr, int map[DIMENSIONS][DIMENSIONS], Mission 
         if (robotPtr->isCarryingMarker) {
             if (!aStarRoute(&belief, currentPosition, homePosition, moveDirections, &moveCount)) {
                 fprintf(stderr, "ERROR: Could not find a known route to deliver a marker\n");
-                dstar_free(&dstar);
+                dstarFree(&dstar);
                 return false;
             }
             executeRoute(robotPtr, map, &belief, &dstar, moveDirections, moveCount, false,
@@ -123,9 +122,9 @@ bool exploreAndReturn(Robot *robotPtr, int map[DIMENSIONS][DIMENSIONS], Mission 
                 executeRoute(robotPtr, map, &belief, &dstar, moveDirections, moveCount, false,
                              DIRECTION_NORTH, true, true, homePosition, mission);
             if (result == ROUTE_ABORTED) {
-                bool returnedHome = returnHome(robotPtr, map, &belief, &dstar, homePosition,
-                                                mission);
-                dstar_free(&dstar);
+                bool returnedHome =
+                    returnHome(robotPtr, map, &belief, &dstar, homePosition, mission);
+                dstarFree(&dstar);
                 return returnedHome;
             }
             continue;
@@ -136,9 +135,9 @@ bool exploreAndReturn(Robot *robotPtr, int map[DIMENSIONS][DIMENSIONS], Mission 
                 executeRoute(robotPtr, map, &belief, &dstar, moveDirections, moveCount, true,
                              finalDirection, true, true, homePosition, mission);
             if (result == ROUTE_ABORTED) {
-                bool returnedHome = returnHome(robotPtr, map, &belief, &dstar, homePosition,
-                                                mission);
-                dstar_free(&dstar);
+                bool returnedHome =
+                    returnHome(robotPtr, map, &belief, &dstar, homePosition, mission);
+                dstarFree(&dstar);
                 return returnedHome;
             }
             continue;
@@ -146,23 +145,23 @@ bool exploreAndReturn(Robot *robotPtr, int map[DIMENSIONS][DIMENSIONS], Mission 
 
         if (currentPosition.x == homePosition.x && currentPosition.y == homePosition.y) {
             assert(mission->energy >= 0);
-            dstar_free(&dstar);
+            dstarFree(&dstar);
             return true;
         }
 
         if (!aStarRoute(&belief, currentPosition, homePosition, moveDirections, &moveCount)) {
             fprintf(stderr, "ERROR: Could not find a known route back to the home square\n");
-            dstar_free(&dstar);
+            dstarFree(&dstar);
             return false;
         }
-        RouteResult result = executeRoute(robotPtr, map, &belief, &dstar, moveDirections, moveCount,
-                                          false,
-                                          DIRECTION_NORTH, true, false, homePosition, mission);
+        RouteResult result =
+            executeRoute(robotPtr, map, &belief, &dstar, moveDirections, moveCount, false,
+                         DIRECTION_NORTH, true, false, homePosition, mission);
         if (result == ROUTE_STOPPED_AT_MARKER) {
             continue;
         }
         assert(mission->energy >= 0);
-        dstar_free(&dstar);
+        dstarFree(&dstar);
         return true;
     }
 }
@@ -251,13 +250,12 @@ static void senseAndUpdate(DStar *dstar, Robot *robotPtr,
     Point changedCells[OBSERVATION_MAX_CHANGED_CELLS];
     int changedCount;
     observe(robotPtr, groundTruthMap, belief, changedCells, &changedCount);
-    dstar_set_robot_start(dstar, robotPosition(robotPtr));
+    dstarSetRobotStart(dstar, robotPosition(robotPtr));
     for (int i = 0; i < changedCount; i++) {
-        dstar_cell_changed(dstar, changedCells[i]);
+        dstarCellChanged(dstar, changedCells[i]);
     }
-    dstar_compute_shortest_path(dstar);
+    dstarComputeShortestPath(dstar);
 }
-
 
 static int countVisibleUnknown(Point point, Direction direction, const Belief *belief) {
     Direction left = (Direction)((direction + 3) % 4);
@@ -302,12 +300,12 @@ static bool aStarRoute(const Belief *belief, Point start, Point goal, Direction 
     }
 
     gScore[start.x][start.y] = 0;
-    heap_init(&openSet, DIMENSIONS * DIMENSIONS * 4, sizeof(Node), compareNodes);
+    heapInit(&openSet, DIMENSIONS * DIMENSIONS * 4, sizeof(Node), compareNodes);
     next = (Node){start, 0, heuristic(start, goal)};
-    heap_push(&openSet, &next);
+    heapPush(&openSet, &next);
 
-    while (!heap_empty(&openSet)) {
-        heap_pop(&openSet, &current);
+    while (!heapEmpty(&openSet)) {
+        heapPop(&openSet, &current);
         Point currentPoint = current.point;
         if (current.g != gScore[currentPoint.x][currentPoint.y]) {
             continue;
@@ -319,7 +317,7 @@ static bool aStarRoute(const Belief *belief, Point start, Point goal, Direction 
             while (!samePoint(routePoint, start)) {
                 Parent routeParent = parent[routePoint.x][routePoint.y];
                 if (!routeParent.hasPrevious || reverseCount == DIMENSIONS * DIMENSIONS) {
-                    heap_free(&openSet);
+                    heapFree(&openSet);
                     return false;
                 }
                 reverseMoveDirections[reverseCount++] = routeParent.moveDirection;
@@ -329,7 +327,7 @@ static bool aStarRoute(const Belief *belief, Point start, Point goal, Direction 
                 moveDirections[i] = reverseMoveDirections[reverseCount - i - 1];
             }
             *moveCount = reverseCount;
-            heap_free(&openSet);
+            heapFree(&openSet);
             return true;
         }
 
@@ -347,12 +345,12 @@ static bool aStarRoute(const Belief *belief, Point start, Point goal, Direction 
                 parent[nextPoint.x][nextPoint.y] =
                     (Parent){currentPoint, (Direction)direction, true};
                 next = (Node){nextPoint, tentativeG, tentativeG + heuristic(nextPoint, goal)};
-                heap_push(&openSet, &next);
+                heapPush(&openSet, &next);
             }
         }
     }
 
-    heap_free(&openSet);
+    heapFree(&openSet);
     return false;
 }
 
@@ -440,9 +438,8 @@ static void moveInDirection(Robot *robotPtr, Direction *direction, Direction req
 }
 
 static RouteResult executeRoute(Robot *robotPtr, int groundTruthMap[DIMENSIONS][DIMENSIONS],
-                                Belief *belief, DStar *dstar,
-                                const Direction *moveDirections, int moveCount,
-                                bool alignFinalDirection, Direction finalDirection,
+                                Belief *belief, DStar *dstar, const Direction *moveDirections,
+                                int moveCount, bool alignFinalDirection, Direction finalDirection,
                                 bool stopAtMarker, bool checkReturnEnergy, Point homePosition,
                                 Mission *mission) {
     Direction direction = robotPtr->direction;

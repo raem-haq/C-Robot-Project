@@ -7,17 +7,17 @@
 #include <stdlib.h>
 #include <string.h>
 
-static void heap_error(MinHeap *heap, const char *message) {
-    heap_free(heap);
+static void heapError(MinHeap *heap, const char *message) {
+    heapFree(heap);
     fprintf(stderr, "ERROR: %s\n", message);
     exit(EXIT_FAILURE);
 }
 
-static void *heap_element(MinHeap *heap, int index) {
+static void *heapElement(MinHeap *heap, int index) {
     return (char *)heap->data + (size_t)index * heap->elementSize;
 }
 
-void heap_init(MinHeap *heap, int capacity, size_t elementSize, CompareFn compare) {
+void heapInit(MinHeap *heap, int capacity, size_t elementSize, CompareFn compare) {
     assert(heap != NULL);
     heap->data = NULL;
     heap->size = 0;
@@ -26,21 +26,21 @@ void heap_init(MinHeap *heap, int capacity, size_t elementSize, CompareFn compar
     heap->compare = compare;
 
     if (heap->elementSize == 0 || heap->compare == NULL || capacity <= 0) {
-        heap_error(heap, "Heap requires an element size, comparator, and positive capacity");
+        heapError(heap, "Heap requires an element size, comparator, and positive capacity");
     }
 
     if ((size_t)capacity > SIZE_MAX / heap->elementSize) {
-        heap_error(heap, "Heap capacity is too large");
+        heapError(heap, "Heap capacity is too large");
     }
 
     heap->data = malloc((size_t)capacity * heap->elementSize);
     if (heap->data == NULL) {
-        heap_error(heap, "Could not allocate heap storage");
+        heapError(heap, "Could not allocate heap storage");
     }
     heap->capacity = capacity;
 }
 
-void heap_push(MinHeap *heap, const void *element) {
+void heapPush(MinHeap *heap, const void *element) {
     assert(heap != NULL);
     assert(element != NULL);
     assert(heap->size >= 0);
@@ -48,12 +48,12 @@ void heap_push(MinHeap *heap, const void *element) {
     assert(heap->elementSize > 0);
     assert(heap->compare != NULL);
     if (heap->size == INT_MAX) {
-        heap_error(heap, "Heap is at maximum capacity");
+        heapError(heap, "Heap is at maximum capacity");
     }
 
     void *elementCopy = malloc(heap->elementSize);
     if (elementCopy == NULL) {
-        heap_error(heap, "Could not copy heap element");
+        heapError(heap, "Could not copy heap element");
     }
     memcpy(elementCopy, element, heap->elementSize);
 
@@ -62,19 +62,19 @@ void heap_push(MinHeap *heap, const void *element) {
         if (heap->capacity != 0) {
             if (heap->capacity > INT_MAX / 2) {
                 free(elementCopy);
-                heap_error(heap, "Heap is at maximum capacity");
+                heapError(heap, "Heap is at maximum capacity");
             }
             newCapacity = heap->capacity * 2;
         }
         if ((size_t)newCapacity > SIZE_MAX / heap->elementSize) {
             free(elementCopy);
-            heap_error(heap, "Heap capacity is too large");
+            heapError(heap, "Heap capacity is too large");
         }
 
         void *newData = realloc(heap->data, (size_t)newCapacity * heap->elementSize);
         if (newData == NULL) {
             free(elementCopy);
-            heap_error(heap, "Could not grow heap storage");
+            heapError(heap, "Could not grow heap storage");
         }
         heap->data = newData;
         heap->capacity = newCapacity;
@@ -83,25 +83,25 @@ void heap_push(MinHeap *heap, const void *element) {
     int index = heap->size++;
     while (index > 0) {
         int parent = (index - 1) / 2;
-        void *parentElement = heap_element(heap, parent);
+        void *parentElement = heapElement(heap, parent);
         if (heap->compare(elementCopy, parentElement) >= 0) {
             break;
         }
-        memcpy(heap_element(heap, index), parentElement, heap->elementSize);
+        memcpy(heapElement(heap, index), parentElement, heap->elementSize);
         index = parent;
     }
-    memcpy(heap_element(heap, index), elementCopy, heap->elementSize);
+    memcpy(heapElement(heap, index), elementCopy, heap->elementSize);
     free(elementCopy);
 }
 
-void heap_pop(MinHeap *heap, void *result) {
+void heapPop(MinHeap *heap, void *result) {
     assert(heap != NULL);
     assert(heap->size >= 0);
     assert(heap->size <= heap->capacity);
     assert(heap->elementSize > 0);
     assert(heap->compare != NULL);
     if (heap->size == 0) {
-        heap_error(heap, "Cannot pop from an empty heap");
+        heapError(heap, "Cannot pop from an empty heap");
     }
     if (result != NULL) {
         memcpy(result, heap->data, heap->elementSize);
@@ -120,29 +120,29 @@ void heap_pop(MinHeap *heap, void *result) {
         int smallest = left;
 
         if (right < heap->size &&
-            heap->compare(heap_element(heap, right), heap_element(heap, left)) < 0) {
+            heap->compare(heapElement(heap, right), heapElement(heap, left)) < 0) {
             smallest = right;
         }
-        if (heap->compare(heap_element(heap, heap->size), heap_element(heap, smallest)) <= 0) {
+        if (heap->compare(heapElement(heap, heap->size), heapElement(heap, smallest)) <= 0) {
             break;
         }
 
-        memcpy(heap_element(heap, index), heap_element(heap, smallest), heap->elementSize);
+        memcpy(heapElement(heap, index), heapElement(heap, smallest), heap->elementSize);
         index = smallest;
     }
 
-    memcpy(heap_element(heap, index), heap_element(heap, heap->size), heap->elementSize);
+    memcpy(heapElement(heap, index), heapElement(heap, heap->size), heap->elementSize);
 }
 
-const void *heap_peek(const MinHeap *heap) {
+const void *heapPeek(const MinHeap *heap) {
     return heap->size == 0 ? NULL : heap->data;
 }
 
-int heap_empty(const MinHeap *heap) {
+int heapEmpty(const MinHeap *heap) {
     return heap->size == 0;
 }
 
-void heap_free(MinHeap *heap) {
+void heapFree(MinHeap *heap) {
     free(heap->data);
     heap->data = NULL;
     heap->size = 0;

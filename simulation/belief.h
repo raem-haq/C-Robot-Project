@@ -15,6 +15,6 @@ typedef struct {
     int markers[DIMENSIONS][DIMENSIONS];
 } Belief;
 
-void belief_init(Belief *belief);
+void beliefInit(Belief *belief);
 
 #endif
