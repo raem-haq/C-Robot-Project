@@ -455,7 +455,7 @@ void setWindowSize(int width, int height) {
     presentScene();
 }
 
-void sleep(int milliseconds) {
+void pauseMs(int milliseconds) {
     if (milliseconds <= 0) {
         return;
     }

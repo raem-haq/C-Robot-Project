@@ -101,7 +101,7 @@ void setWindowSize(int width, int height) {
     (void)height;
 }
 
-void sleep(int milliseconds) {
+void pauseMs(int milliseconds) {
     (void)milliseconds;
 }
 

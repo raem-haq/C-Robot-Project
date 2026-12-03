@@ -17,7 +17,7 @@ static void moveOneCell(Robot *robotPtr, int map[DIMENSIONS][DIMENSIONS], Pixel 
         robotPtr->xP += xDirection * increment;
         robotPtr->yP += yDirection * increment;
         drawForeground(robotPtr, map);
-        sleep(WAIT_TIME_MOVE);
+        pauseMs(WAIT_TIME_MOVE);
     }
 }
 
@@ -75,7 +75,7 @@ void left(Robot *robotPtr, int map[DIMENSIONS][DIMENSIONS]) {
     clear();
     robotPtr->direction = (Direction)((robotPtr->direction + 3) % 4);
     drawForeground(robotPtr, map);
-    sleep(WAIT_TIME_TURN);
+    pauseMs(WAIT_TIME_TURN);
 }
 
 void initRobot(Robot *robotPtr, Pixel initXP, Pixel initYP, Direction initDirection) {
@@ -89,7 +89,7 @@ void right(Robot *robotPtr, int map[DIMENSIONS][DIMENSIONS]) {
     clear();
     robotPtr->direction = (Direction)((robotPtr->direction + 1) % 4);
     drawForeground(robotPtr, map);
-    sleep(WAIT_TIME_TURN);
+    pauseMs(WAIT_TIME_TURN);
 }
 
 void forward(Robot *robotPtr, int map[DIMENSIONS][DIMENSIONS]) {

@@ -36,5 +36,5 @@ void clear(void);
 
 void setWindowSize(int, int);
 
-void sleep(int);
+void pauseMs(int);
 void waitForClose(void);
