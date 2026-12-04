@@ -1,7 +1,11 @@
 #include "map_gen.h"
 #include <assert.h>
-#include <stdbool.h>
 #include <stdlib.h>
+
+static bool in_array(int x, int arr[], int length);
+static void assignNewRandomPoint(int *x, int *y, int assignedEncodings[],
+                                    int assignedLength);
+static void resetMap(int map[DIMENSIONS][DIMENSIONS]);
 
 static bool in_array(int x, int arr[], int length) {
     for (int i = 0; i < length; i++) {
@@ -10,6 +14,23 @@ static bool in_array(int x, int arr[], int length) {
         }
     }
     return false;
+}
+static void assignNewRandomPoint(int *x, int *y, int assignedEncodings[], int assignedLength) {
+    int encoding;
+    do {
+        *x = rand() % DIMENSIONS;
+        *y = rand() % DIMENSIONS;
+        encoding = (*x * DIMENSIONS + *y);
+    } while (in_array(encoding, assignedEncodings, assignedLength));
+    assignedEncodings[assignedLength] = encoding;
+}
+
+static void resetMap(int map[DIMENSIONS][DIMENSIONS]){
+    for (int i = 0; i < DIMENSIONS; i++) {
+        for (int j = 0; j < DIMENSIONS; j++) {
+            map[i][j] = 1; // free
+        }
+    }
 }
 
 void createRandomMap(int map[DIMENSIONS][DIMENSIONS], int noOfBlocked, int noOfMakers, int seed,
@@ -20,32 +41,64 @@ void createRandomMap(int map[DIMENSIONS][DIMENSIONS], int noOfBlocked, int noOfM
            DIMENSIONS * DIMENSIONS - 1); // one space reserved for home square
 
     srand(seed);
+    
+    do {
+        resetMap(map);
+        int assignedSquareEncodings[noOfBlocked + noOfMakers + 1];
+        assignedSquareEncodings[0] = home.x * DIMENSIONS + home.y;
+        int assignedLength = 1;
 
-    int assignedSquareEncodings[noOfBlocked + noOfMakers];
+        for (int i = 0; i < noOfBlocked; i++) {
+            int x, y;
+            assignNewRandomPoint(&x, &y, assignedSquareEncodings, assignedLength++);
+            map[x][y] = 0;
+        }
 
-    for (int i = 0; i < noOfBlocked + noOfMakers; i++) {
-        assignedSquareEncodings[i] = home.x * DIMENSIONS + home.y;
+        for (int i = noOfBlocked; i < noOfBlocked + noOfMakers; i++) {
+            int x, y;
+            assignNewRandomPoint(&x, &y, assignedSquareEncodings, assignedLength++);
+            map[x][y] = 3; // just one marker for now
+        }
+    } while (allMarkersReachable(map, home, noOfMakers));
+}
+
+static const int directionX[] = {0, 1, 0, -1};
+static const int directionY[] = {-1, 0, 1, 0};
+
+bool allMarkersReachable(int map[DIMENSIONS][DIMENSIONS], Point home, int noOfMarkers) {
+    int head = 0;
+    int tail = 0;
+    const int DIM2 = DIMENSIONS * DIMENSIONS;
+    Point queue[DIM2];
+    bool visited[DIMENSIONS][DIMENSIONS];
+    int reachedMarkers = 0;
+
+    for (int i = 0; i < DIMENSIONS; i++) {
+        for (int j = 0; j < DIMENSIONS; j++) {
+            visited[i][j] = false;
+        }
     }
 
-    for (int i = 0; i < noOfBlocked; i++) {
-        int x, y, encoding;
-        do {
-            x = rand() % DIMENSIONS;
-            y = rand() % DIMENSIONS;
-            encoding = (x * DIMENSIONS + y);
-        } while (in_array(encoding, assignedSquareEncodings, i));
-        assignedSquareEncodings[i] = encoding;
-        map[x][y] = 0;
-    }
+    queue[0] = home;
+    tail++;
+    visited[home.x][home.y] = true;
 
-    for (int i = noOfBlocked; i < noOfBlocked + noOfMakers; i++) {
-        int x, y, encoding;
-        do {
-            x = rand() % DIMENSIONS;
-            y = rand() % DIMENSIONS;
-            encoding = (x * DIMENSIONS + y);
-        } while (in_array(encoding, assignedSquareEncodings, i));
-        assignedSquareEncodings[i] = encoding;
-        map[x][y] = 3; // just one marker for now
+    while (tail != head) {
+        Point node = queue[head];
+        head = (head + 1) % DIM2;
+
+        for (int i = 0; i < 4; i++) {
+            Point nbr = {node.x + directionX[i], node.y + directionY[i]};
+            if (!visited[nbr.x][nbr.y] && map[nbr.x][nbr.y] != 2) { // not blocked
+                visited[nbr.x][nbr.y] = true;
+                if (map[nbr.x][nbr.y] == 3)
+                    reachedMarkers++;
+                queue[tail] = nbr;
+                tail = (tail + 1) % DIM2;
+            }
+        }
+        if (reachedMarkers == noOfMarkers)
+            return true;
     }
+    return false;
 }
