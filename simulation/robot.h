@@ -18,15 +18,15 @@ typedef struct {
 
 void drawRobot(Robot *);
 
-int canForward(Robot *, int[DIMENSIONS][DIMENSIONS]);
-void left(Robot *, int[DIMENSIONS][DIMENSIONS]);
-void right(Robot *, int[DIMENSIONS][DIMENSIONS]);
-void forward(Robot *, int[DIMENSIONS][DIMENSIONS]);
-void goHome(Robot *, char *, int, int[DIMENSIONS][DIMENSIONS]);
-void turnAround(Robot *, int[DIMENSIONS][DIMENSIONS]);
+int canForward(Robot *, GroundTruth[DIMENSIONS][DIMENSIONS]);
+void left(Robot *, GroundTruth[DIMENSIONS][DIMENSIONS]);
+void right(Robot *, GroundTruth[DIMENSIONS][DIMENSIONS]);
+void forward(Robot *, GroundTruth[DIMENSIONS][DIMENSIONS]);
+void goHome(Robot *, char *, int, GroundTruth[DIMENSIONS][DIMENSIONS]);
+void turnAround(Robot *, GroundTruth[DIMENSIONS][DIMENSIONS]);
 
-int atMarker(Robot *, int[DIMENSIONS][DIMENSIONS]);
+int atMarker(Robot *, GroundTruth[DIMENSIONS][DIMENSIONS]);
 void initRobot(Robot *, Pixel, Pixel, Direction);
-void drawForeground(Robot *, int[DIMENSIONS][DIMENSIONS]);
+void drawForeground(Robot *, GroundTruth[DIMENSIONS][DIMENSIONS]);
 
 #endif

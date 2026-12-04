@@ -13,6 +13,7 @@ all: robot
 
 robot: main.c drawing/graphics.c $(SIMULATION_SOURCES) heap.c
 	$(CC) $(CPPFLAGS) $(CFLAGS) $^ $(shell pkg-config --cflags --libs sdl2) $(LDLIBS) -o $@
+	./robot
 
 test_runner: tests/test_main.c $(SIMULATION_SOURCES) heap.c tests/graphics_stub.c
 	$(CC) $(CPPFLAGS) $(CFLAGS) -DVERIFY $^ $(LDLIBS) -o $@

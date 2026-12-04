@@ -3,9 +3,8 @@
 #include <stdlib.h>
 
 static bool in_array(int x, int arr[], int length);
-static void assignNewRandomPoint(int *x, int *y, int assignedEncodings[],
-                                    int assignedLength);
-static void resetMap(int map[DIMENSIONS][DIMENSIONS]);
+static void assignNewRandomPoint(int *x, int *y, int assignedEncodings[], int assignedLength);
+static void resetMap(GroundTruth map[DIMENSIONS][DIMENSIONS]);
 
 static bool in_array(int x, int arr[], int length) {
     for (int i = 0; i < length; i++) {
@@ -25,23 +24,23 @@ static void assignNewRandomPoint(int *x, int *y, int assignedEncodings[], int as
     assignedEncodings[assignedLength] = encoding;
 }
 
-static void resetMap(int map[DIMENSIONS][DIMENSIONS]){
+static void resetMap(GroundTruth map[DIMENSIONS][DIMENSIONS]) {
     for (int i = 0; i < DIMENSIONS; i++) {
         for (int j = 0; j < DIMENSIONS; j++) {
-            map[i][j] = 1; // free
+            map[i][j] = GROUND_FREE;
         }
     }
 }
 
-void createRandomMap(int map[DIMENSIONS][DIMENSIONS], int noOfBlocked, int noOfMakers, int seed,
-                     Point home) {
+void createRandomMap(GroundTruth map[DIMENSIONS][DIMENSIONS], int noOfBlocked, int noOfMakers,
+                     int seed, Point home) {
     assert(noOfBlocked >= 0);
     assert(noOfMakers > 0);
     assert(noOfBlocked + noOfMakers <
            DIMENSIONS * DIMENSIONS - 1); // one space reserved for home square
 
     srand(seed);
-    
+
     do {
         resetMap(map);
         int assignedSquareEncodings[noOfBlocked + noOfMakers + 1];
@@ -51,13 +50,13 @@ void createRandomMap(int map[DIMENSIONS][DIMENSIONS], int noOfBlocked, int noOfM
         for (int i = 0; i < noOfBlocked; i++) {
             int x, y;
             assignNewRandomPoint(&x, &y, assignedSquareEncodings, assignedLength++);
-            map[x][y] = 0;
+            map[x][y] = GROUND_BLOCKED;
         }
 
         for (int i = noOfBlocked; i < noOfBlocked + noOfMakers; i++) {
             int x, y;
             assignNewRandomPoint(&x, &y, assignedSquareEncodings, assignedLength++);
-            map[x][y] = 3; // just one marker for now
+            map[x][y] = GROUND_MARKED;
         }
     } while (allMarkersReachable(map, home, noOfMakers));
 }
@@ -65,7 +64,7 @@ void createRandomMap(int map[DIMENSIONS][DIMENSIONS], int noOfBlocked, int noOfM
 static const int directionX[] = {0, 1, 0, -1};
 static const int directionY[] = {-1, 0, 1, 0};
 
-bool allMarkersReachable(int map[DIMENSIONS][DIMENSIONS], Point home, int noOfMarkers) {
+bool allMarkersReachable(GroundTruth map[DIMENSIONS][DIMENSIONS], Point home, int noOfMarkers) {
     int head = 0;
     int tail = 0;
     const int DIM2 = DIMENSIONS * DIMENSIONS;
@@ -89,9 +88,9 @@ bool allMarkersReachable(int map[DIMENSIONS][DIMENSIONS], Point home, int noOfMa
 
         for (int i = 0; i < 4; i++) {
             Point nbr = {node.x + directionX[i], node.y + directionY[i]};
-            if (!visited[nbr.x][nbr.y] && map[nbr.x][nbr.y] != 2) { // not blocked
+            if (!visited[nbr.x][nbr.y] && map[nbr.x][nbr.y] != GROUND_BLOCKED) {
                 visited[nbr.x][nbr.y] = true;
-                if (map[nbr.x][nbr.y] == 3)
+                if (map[nbr.x][nbr.y] == GROUND_MARKED)
                     reachedMarkers++;
                 queue[tail] = nbr;
                 tail = (tail + 1) % DIM2;

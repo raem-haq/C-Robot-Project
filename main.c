@@ -8,13 +8,13 @@
 #include <stdlib.h>
 #include <string.h>
 
-bool loadLocations(int[DIMENSIONS][DIMENSIONS], const char *,
-                   void (*)(int[DIMENSIONS][DIMENSIONS], int, int));
+bool loadLocations(GroundTruth[DIMENSIONS][DIMENSIONS], const char *,
+                   void (*)(GroundTruth[DIMENSIONS][DIMENSIONS], int, int));
 
 int main(int argc, char **argv) {
     setvbuf(stdout, NULL, _IONBF, 0);
 
-    int groundTruthMap[DIMENSIONS][DIMENSIONS];
+    GroundTruth groundTruthMap[DIMENSIONS][DIMENSIONS];
     initGrid(groundTruthMap);
 
     int homeX = 0;
@@ -77,8 +77,8 @@ int main(int argc, char **argv) {
     return success ? EXIT_SUCCESS : EXIT_FAILURE;
 }
 
-bool loadLocations(int map[DIMENSIONS][DIMENSIONS], const char *filePath,
-                   void (*addLocation)(int[DIMENSIONS][DIMENSIONS], int, int)) {
+bool loadLocations(GroundTruth map[DIMENSIONS][DIMENSIONS], const char *filePath,
+                   void (*addLocation)(GroundTruth[DIMENSIONS][DIMENSIONS], int, int)) {
     FILE *file = fopen(filePath, "r");
     if (file == NULL) {
         fprintf(stderr, "ERROR: Could not open %s\n", filePath);

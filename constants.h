@@ -1,3 +1,6 @@
+#ifndef CONSTANTS_H
+#define CONSTANTS_H
+
 #ifndef SQUARE_SIDE_LENGTH
 #define SQUARE_SIDE_LENGTH 50
 #endif
@@ -5,6 +8,11 @@
 #ifndef DIMENSIONS
 #define DIMENSIONS 10
 #endif
+
+typedef enum { GROUND_FREE, GROUND_BLOCKED, GROUND_MARKED } GroundTruth;
+
 #define ENERGY_DEFAULT (4 * DIMENSIONS * DIMENSIONS)
 #define WAIT_TIME_MOVE 250
 #define WAIT_TIME_TURN 100
+
+#endif

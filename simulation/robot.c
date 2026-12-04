@@ -8,7 +8,7 @@
 
 static const int STEPS = 1;
 
-static void moveOneCell(Robot *robotPtr, int map[DIMENSIONS][DIMENSIONS], Pixel xDirection,
+static void moveOneCell(Robot *robotPtr, GroundTruth map[DIMENSIONS][DIMENSIONS], Pixel xDirection,
                         Pixel yDirection) {
     Pixel increment = SQUARE_SIDE_LENGTH / STEPS;
 
@@ -21,18 +21,18 @@ static void moveOneCell(Robot *robotPtr, int map[DIMENSIONS][DIMENSIONS], Pixel 
     }
 }
 
-int atMarker(Robot *robotPtr, int map[DIMENSIONS][DIMENSIONS]) {
+int atMarker(Robot *robotPtr, GroundTruth map[DIMENSIONS][DIMENSIONS]) {
     int x = robotPtr->xP / SQUARE_SIDE_LENGTH;
     int y = robotPtr->yP / SQUARE_SIDE_LENGTH;
-    return map[x][y] >= 3;
+    return map[x][y] == GROUND_MARKED;
 }
 
-void drawForeground(Robot *robotPtr, int map[DIMENSIONS][DIMENSIONS]) {
+void drawForeground(Robot *robotPtr, GroundTruth map[DIMENSIONS][DIMENSIONS]) {
     displayBlocksAndGoals(map);
     drawRobot(robotPtr);
 }
 
-int canForward(Robot *robotPtr, int map[DIMENSIONS][DIMENSIONS]) {
+int canForward(Robot *robotPtr, GroundTruth map[DIMENSIONS][DIMENSIONS]) {
     int result;
 
     int xC = (robotPtr->xP) / SQUARE_SIDE_LENGTH; // again convert from pixels to coordinates
@@ -43,25 +43,25 @@ int canForward(Robot *robotPtr, int map[DIMENSIONS][DIMENSIONS]) {
         result = ((yC - 1) >= 0); // check if you would be in the grid
         if (result) {
             // then check if you would be on an obstacle
-            result = (map[xC][yC - 1] != 0);
+            result = (map[xC][yC - 1] != GROUND_BLOCKED);
         }
         break;
     case DIRECTION_EAST:
         result = ((xC + 1) < DIMENSIONS);
         if (result) {
-            result = (map[xC + 1][yC] != 0);
+            result = (map[xC + 1][yC] != GROUND_BLOCKED);
         }
         break;
     case DIRECTION_SOUTH:
         result = ((yC + 1) < DIMENSIONS);
         if (result) {
-            result = (map[xC][yC + 1] != 0);
+            result = (map[xC][yC + 1] != GROUND_BLOCKED);
         }
         break;
     case DIRECTION_WEST:
         result = ((xC - 1) >= 0);
         if (result) {
-            result = (map[xC - 1][yC] != 0);
+            result = (map[xC - 1][yC] != GROUND_BLOCKED);
         }
         break;
     default:
@@ -71,7 +71,7 @@ int canForward(Robot *robotPtr, int map[DIMENSIONS][DIMENSIONS]) {
     return result;
 }
 
-void left(Robot *robotPtr, int map[DIMENSIONS][DIMENSIONS]) {
+void left(Robot *robotPtr, GroundTruth map[DIMENSIONS][DIMENSIONS]) {
     clear();
     robotPtr->direction = (Direction)((robotPtr->direction + 3) % 4);
     drawForeground(robotPtr, map);
@@ -85,14 +85,14 @@ void initRobot(Robot *robotPtr, Pixel initXP, Pixel initYP, Direction initDirect
     robotPtr->isCarryingMarker = false;
 }
 
-void right(Robot *robotPtr, int map[DIMENSIONS][DIMENSIONS]) {
+void right(Robot *robotPtr, GroundTruth map[DIMENSIONS][DIMENSIONS]) {
     clear();
     robotPtr->direction = (Direction)((robotPtr->direction + 1) % 4);
     drawForeground(robotPtr, map);
     pauseMs(WAIT_TIME_TURN);
 }
 
-void forward(Robot *robotPtr, int map[DIMENSIONS][DIMENSIONS]) {
+void forward(Robot *robotPtr, GroundTruth map[DIMENSIONS][DIMENSIONS]) {
     switch (robotPtr->direction) {
     case DIRECTION_NORTH:
         moveOneCell(robotPtr, map, 0, -1);
@@ -145,7 +145,8 @@ void drawRobot(Robot *robotPtr) {
     }
 }
 
-void goHome(Robot *robotPtr, char *moveStack, int noOfMoves, int map[DIMENSIONS][DIMENSIONS]) {
+void goHome(Robot *robotPtr, char *moveStack, int noOfMoves,
+            GroundTruth map[DIMENSIONS][DIMENSIONS]) {
     char instruct;
     turnAround(robotPtr, map);
     for (int i = noOfMoves - 1; i >= 0; i--) {
@@ -166,7 +167,7 @@ void goHome(Robot *robotPtr, char *moveStack, int noOfMoves, int map[DIMENSIONS]
     }
 }
 
-void turnAround(Robot *robotPtr, int map[DIMENSIONS][DIMENSIONS]) {
+void turnAround(Robot *robotPtr, GroundTruth map[DIMENSIONS][DIMENSIONS]) {
     // two rights or lefts make you turn around
     right(robotPtr, map);
     right(robotPtr, map);
