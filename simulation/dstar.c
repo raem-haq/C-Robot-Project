@@ -12,7 +12,7 @@ static bool isSamePoint(Point a, Point b);
 static int min(int a, int b);
 static int safeAdd(int a, int b);
 static int edgeCost(const DStar *ds, Point from, Point to);
-static int scanChangedCells(Point changed[DIMENSIONS * DIMENSIONS]);
+// static int scanChangedCells(Point changed[DIMENSIONS * DIMENSIONS]);
 static void updateVertex(DStar *ds, Point p);
 static Key calculateKey(DStar *ds, Point p);
 static const int directionX[] = {0, 1, 0, -1};
@@ -227,6 +227,7 @@ static bool inBounds(Point p) {
     return (p.x >= 0 && p.x < DIMENSIONS && p.y >= 0 && p.y < DIMENSIONS);
 }
 
+/* Maybe needed for testing but definitely not for planner.c
 static bool bestSuccessor(const DStar *ds, Point *out) {
     int best = INT_MAX;
     for (int i = 0; i < 4; i++) {
@@ -241,7 +242,7 @@ static bool bestSuccessor(const DStar *ds, Point *out) {
     }
     return best != INT_MAX; // false = no known path
 }
-/* Maybe needed for testing but definitely not for planner.c
+
 void dstarMain(DStar *ds, Belief *b, Point home) { // returns to home square
     dstarInit(ds, b, home);
     dstarComputeShortestPath(ds);
