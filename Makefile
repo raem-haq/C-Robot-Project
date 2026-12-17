@@ -1,11 +1,11 @@
-CC ? = cc CFLAGS ? = -std = c11 - Wall - Wextra DIM ? = 10
+CC ?= cc
+CFLAGS ?= -std=c11 -Wall -Wextra
+DIM ?= 10
 
-                                                      CPPFLAGS += -DDIMENSIONS = $(DIM) LDLIBS +=
-                                                      -lm
+CPPFLAGS += -DDIMENSIONS=$(DIM)
+LDLIBS += -lm
 
-                                                          SIMULATION_SOURCES
-                                                    : = $(wildcard simulation/*.c)
-
+SIMULATION_SOURCES := $(wildcard simulation/*.c)
 .PHONY: all test bench test_san clean
 
 all: robot
