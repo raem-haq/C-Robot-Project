@@ -4,3 +4,4 @@ robot
 test_runner
 .clang-format
 test_san
+test_map_gen_runner
