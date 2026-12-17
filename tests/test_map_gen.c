@@ -85,7 +85,7 @@ static void testCreateRandomMapContents(void) {
     const int markers = 8;
 
     alarm(TEST_TIMEOUT);
-    createRandomMap(map, blocked, markers, 12345, home);
+    CHECK(createRandomMap(map, blocked, markers, 12345, home));
     alarm(0);
 
     CHECK(map[home.x][home.y] == GROUND_FREE);
@@ -100,8 +100,8 @@ static void testCreateRandomMapIsSeeded(void) {
     const Point home = {4, 4};
 
     alarm(TEST_TIMEOUT);
-    createRandomMap(first, 15, 8, 9876, home);
-    createRandomMap(second, 15, 8, 9876, home);
+    CHECK(createRandomMap(first, 15, 8, 9876, home));
+    CHECK(createRandomMap(second, 15, 8, 9876, home));
     alarm(0);
 
     for (int x = 0; x < DIMENSIONS; x++) {

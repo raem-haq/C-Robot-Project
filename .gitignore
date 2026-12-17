@@ -2,6 +2,9 @@
 *.out
 robot
 test_runner
+test_map_gen_runner
+test_san_main
+test_san_map_gen
+bench_runner
 .clang-format
 test_san
-test_map_gen_runner

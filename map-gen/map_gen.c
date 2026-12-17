@@ -32,13 +32,13 @@ static void resetMap(GroundTruth map[DIMENSIONS][DIMENSIONS]) {
     }
 }
 
-void createRandomMap(GroundTruth map[DIMENSIONS][DIMENSIONS], int noOfBlocked, int noOfMakers,
+bool createRandomMap(GroundTruth map[DIMENSIONS][DIMENSIONS], int noOfBlocked, int noOfMakers,
                      int seed, Point home) {
     assert(noOfBlocked >= 0);
     assert(noOfMakers > 0);
     assert(noOfBlocked + noOfMakers <
            DIMENSIONS * DIMENSIONS - 1); // one space reserved for home square
-
+    int max_tries = 100;
     srand(seed);
 
     do {
@@ -58,15 +58,23 @@ void createRandomMap(GroundTruth map[DIMENSIONS][DIMENSIONS], int noOfBlocked, i
             assignNewRandomPoint(&x, &y, assignedSquareEncodings, assignedLength++);
             map[x][y] = GROUND_MARKED;
         }
-    } while (allMarkersReachable(map, home, noOfMakers));
+    } while (!allMarkersReachable(map, home, noOfMakers) && --max_tries > 0);
+    return max_tries > 0;
 }
 
 static const int directionX[] = {0, 1, 0, -1};
 static const int directionY[] = {-1, 0, 1, 0};
 
+bool inBounds(Point p) {
+    return p.x >= 0 && p.x < DIMENSIONS && p.y >= 0 && p.y < DIMENSIONS;
+}
+
 bool allMarkersReachable(GroundTruth map[DIMENSIONS][DIMENSIONS], Point home, int noOfMarkers) {
-    int head = 0;
-    int tail = 0;
+    assert(inBounds(home));
+    assert(map[home.x][home.y] != GROUND_BLOCKED);
+    if (DIMENSIONS == 1)
+        return noOfMarkers == 0; // marker cannot be placed on the home square
+
     const int DIM2 = DIMENSIONS * DIMENSIONS;
     Point queue[DIM2];
     bool visited[DIMENSIONS][DIMENSIONS];
@@ -78,6 +86,8 @@ bool allMarkersReachable(GroundTruth map[DIMENSIONS][DIMENSIONS], Point home, in
         }
     }
 
+    int head = 0;
+    int tail = 0;
     queue[0] = home;
     tail++;
     visited[home.x][home.y] = true;
@@ -88,10 +98,10 @@ bool allMarkersReachable(GroundTruth map[DIMENSIONS][DIMENSIONS], Point home, in
 
         for (int i = 0; i < 4; i++) {
             Point nbr = {node.x + directionX[i], node.y + directionY[i]};
-            if (!visited[nbr.x][nbr.y] && map[nbr.x][nbr.y] != GROUND_BLOCKED) {
+            if (inBounds(nbr) && !visited[nbr.x][nbr.y] && map[nbr.x][nbr.y] != GROUND_BLOCKED) {
                 visited[nbr.x][nbr.y] = true;
                 if (map[nbr.x][nbr.y] == GROUND_MARKED)
-                    reachedMarkers++;
+                    reachedMarkers++; // won't double count because we mark visited squares
                 queue[tail] = nbr;
                 tail = (tail + 1) % DIM2;
             }
