@@ -14,7 +14,7 @@
         if (!(condition)) {                                                                        \
             fprintf(stderr, "%s:%d: CHECK failed: %s\n", __FILE__, __LINE__, #condition);          \
             exit(EXIT_FAILURE);                                                                    \
-        }                                                                                           \
+        }                                                                                          \
     } while (0)
 
 static void resetMap(GroundTruth map[DIMENSIONS][DIMENSIONS]) {

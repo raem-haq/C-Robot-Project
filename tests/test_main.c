@@ -395,8 +395,7 @@ static void testGeneratedMapsExerciseOtherModules(void) {
     const int seeds[] = {12345, 4242, 98765};
     const Point home = {DIMENSIONS / 2, DIMENSIONS / 2};
 
-    for (size_t seedIndex = 0;
-         seedIndex < sizeof(seeds) / sizeof(seeds[0]); seedIndex++) {
+    for (size_t seedIndex = 0; seedIndex < sizeof(seeds) / sizeof(seeds[0]); seedIndex++) {
         GroundTruth map[DIMENSIONS][DIMENSIONS];
         GroundTruth missionMap[DIMENSIONS][DIMENSIONS];
         Belief belief;
@@ -412,8 +411,7 @@ static void testGeneratedMapsExerciseOtherModules(void) {
         CHECK(countGroundTruthMarkers(map) == 8);
 
         beliefInit(&belief);
-        initRobot(&robot, home.x * SQUARE_SIDE_LENGTH, home.y * SQUARE_SIDE_LENGTH,
-                  DIRECTION_EAST);
+        initRobot(&robot, home.x * SQUARE_SIDE_LENGTH, home.y * SQUARE_SIDE_LENGTH, DIRECTION_EAST);
 
         Point changedCells[OBSERVATION_MAX_CHANGED_CELLS];
         int changedCount;
@@ -421,15 +419,13 @@ static void testGeneratedMapsExerciseOtherModules(void) {
         CHECK(changedCount >= 0 && changedCount <= OBSERVATION_MAX_CHANGED_CELLS);
         for (int i = 0; i < changedCount; i++) {
             Point changed = changedCells[i];
-            Knowledge knowledge =
-                map[changed.x][changed.y] == GROUND_BLOCKED ? BLOCKED : FREE;
+            Knowledge knowledge = map[changed.x][changed.y] == GROUND_BLOCKED ? BLOCKED : FREE;
             CHECK(belief.cell[changed.x][changed.y] == knowledge);
         }
 
         for (int x = 0; x < DIMENSIONS; x++) {
             for (int y = 0; y < DIMENSIONS; y++) {
-                belief.cell[x][y] =
-                    map[x][y] == GROUND_BLOCKED ? BLOCKED : FREE;
+                belief.cell[x][y] = map[x][y] == GROUND_BLOCKED ? BLOCKED : FREE;
             }
         }
         dstarInit(&dstar, &belief, home);
@@ -443,8 +439,7 @@ static void testGeneratedMapsExerciseOtherModules(void) {
                 missionMap[x][y] = map[x][y];
             }
         }
-        initRobot(&robot, home.x * SQUARE_SIDE_LENGTH, home.y * SQUARE_SIDE_LENGTH,
-                  DIRECTION_EAST);
+        initRobot(&robot, home.x * SQUARE_SIDE_LENGTH, home.y * SQUARE_SIDE_LENGTH, DIRECTION_EAST);
 
         watchdogStart();
         CHECK(exploreAndReturn(&robot, missionMap, &mission));

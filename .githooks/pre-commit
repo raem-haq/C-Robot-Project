@@ -1,0 +1,11 @@
+#!/usr/bin/env bash
+
+set -e
+
+files=$(git diff --cached --name-only --diff-filter=ACMR |
+    grep -E '\.(c|h)$' || true)
+
+if [[ -n "$files" ]]; then
+    clang-format -i $files
+    git add $files
+fi
