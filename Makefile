@@ -15,7 +15,7 @@ robot: main.c drawing/graphics.c $(SIMULATION_SOURCES) heap.c
 	$(CC) $(CPPFLAGS) $(CFLAGS) $^ $(shell pkg-config --cflags --libs sdl2) $(LDLIBS) -o $@
 	./robot
 
-test_runner: tests/test_main.c $(SIMULATION_SOURCES) heap.c tests/graphics_stub.c
+test_runner: tests/test_main.c $(SIMULATION_SOURCES) heap.c map-gen/map_gen.c tests/graphics_stub.c
 	$(CC) $(CPPFLAGS) $(CFLAGS) -DVERIFY $^ $(LDLIBS) -o $@
 
 test_map_gen_runner: tests/test_map_gen.c map-gen/map_gen.c
@@ -34,7 +34,7 @@ test_san: test_san_main test_san_map_gen
 	./test_san_main
 	./test_san_map_gen
 
-test_san_main: tests/test_main.c $(SIMULATION_SOURCES) heap.c tests/graphics_stub.c
+test_san_main: tests/test_main.c $(SIMULATION_SOURCES) heap.c map-gen/map_gen.c tests/graphics_stub.c
 	$(CC) $(CPPFLAGS) $(CFLAGS) -DVERIFY -DTEST_TIMEOUT=120 -g -fsanitize=address,undefined -fno-omit-frame-pointer $^ $(LDLIBS) -o $@
 
 test_san_map_gen: tests/test_map_gen.c map-gen/map_gen.c

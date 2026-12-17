@@ -5,6 +5,7 @@
 
 #include "../constants.h"
 #include "../heap.h"
+#include "../map-gen/map_gen.h"
 #include "../simulation/dstar.h"
 #include "../simulation/grid.h"
 #include "../simulation/planner.h"
@@ -390,6 +391,70 @@ static void testLowEnergyAbortsRouteAndReturnsHome(void) {
     CHECK(mission.energy == 1);
 }
 
+static void testGeneratedMapsExerciseOtherModules(void) {
+    const int seeds[] = {12345, 4242, 98765};
+    const Point home = {DIMENSIONS / 2, DIMENSIONS / 2};
+
+    for (size_t seedIndex = 0;
+         seedIndex < sizeof(seeds) / sizeof(seeds[0]); seedIndex++) {
+        GroundTruth map[DIMENSIONS][DIMENSIONS];
+        GroundTruth missionMap[DIMENSIONS][DIMENSIONS];
+        Belief belief;
+        DStar dstar;
+        Robot robot;
+        Mission mission = {.energy = ENERGY_DEFAULT};
+
+        watchdogStart();
+        CHECK(createRandomMap(map, 15, 8, seeds[seedIndex], home));
+        watchdogStop();
+
+        CHECK(map[home.x][home.y] == GROUND_FREE);
+        CHECK(countGroundTruthMarkers(map) == 8);
+
+        beliefInit(&belief);
+        initRobot(&robot, home.x * SQUARE_SIDE_LENGTH, home.y * SQUARE_SIDE_LENGTH,
+                  DIRECTION_EAST);
+
+        Point changedCells[OBSERVATION_MAX_CHANGED_CELLS];
+        int changedCount;
+        observe(&robot, map, &belief, changedCells, &changedCount);
+        CHECK(changedCount >= 0 && changedCount <= OBSERVATION_MAX_CHANGED_CELLS);
+        for (int i = 0; i < changedCount; i++) {
+            Point changed = changedCells[i];
+            Knowledge knowledge =
+                map[changed.x][changed.y] == GROUND_BLOCKED ? BLOCKED : FREE;
+            CHECK(belief.cell[changed.x][changed.y] == knowledge);
+        }
+
+        for (int x = 0; x < DIMENSIONS; x++) {
+            for (int y = 0; y < DIMENSIONS; y++) {
+                belief.cell[x][y] =
+                    map[x][y] == GROUND_BLOCKED ? BLOCKED : FREE;
+            }
+        }
+        dstarInit(&dstar, &belief, home);
+        dstarSetRobotStart(&dstar, home);
+        dstarComputeShortestPath(&dstar);
+        CHECK(dstar.map == &belief);
+        dstarFree(&dstar);
+
+        for (int x = 0; x < DIMENSIONS; x++) {
+            for (int y = 0; y < DIMENSIONS; y++) {
+                missionMap[x][y] = map[x][y];
+            }
+        }
+        initRobot(&robot, home.x * SQUARE_SIDE_LENGTH, home.y * SQUARE_SIDE_LENGTH,
+                  DIRECTION_EAST);
+
+        watchdogStart();
+        CHECK(exploreAndReturn(&robot, missionMap, &mission));
+        watchdogStop();
+        CHECK(countGroundTruthMarkers(missionMap) == 0);
+        CHECK(mission.delivered == 8);
+        CHECK(mission.energy == ENERGY_DEFAULT - mission.steps);
+    }
+}
+
 int main(void) {
     testSmoke();
     testHeapPushPopAndFree();
@@ -405,6 +470,7 @@ int main(void) {
     testMarkerOnEdge();
     testObstacleWallAvoided();
     testLowEnergyAbortsRouteAndReturnsHome();
+    testGeneratedMapsExerciseOtherModules();
     puts("tests passed");
     return EXIT_SUCCESS;
 }
